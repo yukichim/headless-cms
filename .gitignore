@@ -1,0 +1,6 @@
+vue/dist/*
+vue/.pnpm-store/*
+vue/node_modules/*
+
+nest/.pnpm-store/*
+/nest/node_modules/*

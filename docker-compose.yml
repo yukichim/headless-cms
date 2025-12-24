@@ -1,0 +1,79 @@
+version: '3.8'
+
+services:
+  # --- Vue.js (Frontend) ---
+  vue:
+    build:
+      context: ./vue
+      dockerfile: Dockerfile
+    container_name: vue_container
+    network_mode: host
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./vue:/app
+      - /app/node_modules
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+    command: npm run dev -- --host
+
+  # --- Django (Backend 1) ---
+  django:
+    build:
+      context: ./django
+      dockerfile: Dockerfile
+    container_name: django_container
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./django:/app
+    environment:
+      - DEBUG=1
+      # DB接続情報
+      - DB_ENGINE=django.db.backends.postgresql
+      - DB_NAME=webapp_db
+      - DB_USER=user
+      - DB_PASSWORD=password
+      - DB_HOST=db
+      - DB_PORT=5433
+    depends_on:
+      - db
+    command: /bin/sh -c "pip install django django-cors-headers djangorestframework PyJWT python-slugify && cd nulto && python manage.py runserver 0.0.0.0:8001"
+
+  # --- Nest.js (Backend 2) ---
+  nest:
+    build:
+      context: ./nest
+      dockerfile: Dockerfile
+    container_name: nest_container
+    ports:
+      - "3003:3003"
+    volumes:
+      - ./nest:/app
+      - /app/node_modules
+    environment:
+      # DB接続情報
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=user
+      - DB_PASSWORD=password
+      - DB_NAME=webapp_db
+    depends_on:
+      - db
+    command: /bin/sh -c "cd backend && npm install && npm run start:dev"
+
+  # --- PostgreSQL (Database) ---
+  db:
+    image: postgres:15-alpine
+    container_name: db_container
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=webapp_db
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=password
+    ports:
+      - "5433:5433" # ホストからGUIツール等で接続したい場合
+
+volumes:
+  postgres_data:
